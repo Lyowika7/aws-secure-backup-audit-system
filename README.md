@@ -24,34 +24,75 @@ Linux automation, security, and serverless computing.
 ## Architecture
 
 ```mermaid
-flowchart TD
-    A[Administrator] -->|Restricted SSH| B
+flowchart LR
 
-    subgraph VPC["AWS VPC - 10.0.0.0/16"]
-        IGW[Internet Gateway]
+    ADMIN["Administrator"]
 
-        subgraph Public["Public Subnet - 10.0.1.0/24"]
-            B[Bastion Host - EC2]
+    subgraph VPC["AWS VPC | 10.0.0.0/16"]
+        direction TB
+
+        IGW["Internet Gateway"]
+
+        subgraph PUB["Public Subnet | 10.0.1.0/24"]
+            B["EC2 Bastion Host<br/>t3.micro"]
+            RT1["Public Route Table<br/>0.0.0.0/0 → IGW"]
         end
 
-        subgraph Private["Private Subnet - 10.0.2.0/24"]
-            C[Application Server - EC2]
-            D[Systemd Data Generator]
-            E[Bash Backup Script and Cron]
+        subgraph PRIV["Private Subnet | 10.0.2.0/24"]
+            C["EC2 Application Server<br/>t3.micro · No Public IP"]
+            D["Systemd Data Generator"]
+            E["Bash Backup Script<br/>Cron: Every 10 Minutes"]
+            RT2["Private Route Table<br/>Local + S3 Endpoint"]
         end
 
-        IGW --- B
-        B -->|Private SSH| C
+        EP["S3 Gateway VPC Endpoint"]
+
+        IGW --- RT1
+        RT1 --- B
+        B -->|SSH ProxyJump| C
+        C --> D
         D -->|Application Logs| E
-        C --- D
-        E --> F[S3 Gateway VPC Endpoint]
+        E --> RT2
+        RT2 --> EP
     end
 
-    F --> G[Amazon S3]
-    G -->|ObjectCreated Event| H[AWS Lambda]
-    H -->|Audit Record| I[Amazon DynamoDB]
-    H --> J[Amazon CloudWatch]
-    K[AWS Budgets] --> L[Cost Alert Email]
+    subgraph SERVICES["AWS Managed Services"]
+        direction TB
+        S3["Amazon S3<br/>Backup Archives"]
+        L["AWS Lambda<br/>altschool-backup-audit"]
+        DB["Amazon DynamoDB<br/>backup-log"]
+        CW["Amazon CloudWatch<br/>Execution Logs"]
+
+        S3 -->|ObjectCreated| L
+        L -->|PutItem| DB
+        L -->|Logs| CW
+    end
+
+    subgraph GOVERNANCE["Security and Cost Governance"]
+        IAM["IAM Least Privilege"]
+        BUD["AWS Budgets"]
+        EMAIL["Email Cost Alerts"]
+        BUD --> EMAIL
+    end
+
+    ADMIN -->|Restricted SSH 22| B
+    EP -->|Private Backup Upload| S3
+    IAM -.-> C
+    IAM -.-> L
+
+    classDef compute fill:#FF9900,stroke:#C77700,color:#111
+    classDef storage fill:#3F8624,stroke:#285B17,color:#fff
+    classDef network fill:#693CC5,stroke:#512DA8,color:#fff
+    classDef database fill:#4053D6,stroke:#283593,color:#fff
+    classDef monitoring fill:#C2185B,stroke:#880E4F,color:#fff
+    classDef process fill:#334155,stroke:#64748B,color:#fff
+
+    class B,C,L compute
+    class S3 storage
+    class IGW,EP,RT1,RT2 network
+    class DB database
+    class CW,BUD monitoring
+    class D,E,IAM,EMAIL,ADMIN process
 ```
 
 ## Technology Stack
