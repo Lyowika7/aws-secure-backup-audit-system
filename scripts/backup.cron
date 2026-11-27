@@ -1,0 +1,4 @@
+# Install in /etc/cron.d/backup after configuring bucket.
+PATH=/usr/local/bin:/usr/bin:/bin
+BACKUP_BUCKET=replace-with-your-bucket
+*/10 * * * * root /usr/bin/flock -n /run/backup.lock /usr/local/bin/backup.sh >> /var/log/backup.log 2>&1

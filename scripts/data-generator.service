@@ -1,0 +1,7 @@
+[Unit]
+Description=Application data generator
+[Service]
+ExecStart=/usr/local/bin/data-generator.sh
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target
